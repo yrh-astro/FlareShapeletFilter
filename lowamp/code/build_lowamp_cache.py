@@ -3,11 +3,11 @@ import sys
 import json
 import pickle
 import numpy as np
-ROOT = '/root/模型/新模型1107/paper_final_two_models_freeze/all_sim_amp05_10_experiment'
+ROOT = ''
 sys.path[:0] = [ROOT + '/code']
 from config import CFG
 from simulate_lightcurves import LightCurveSimulator
-OUT = '/root/模型/新模型1107/paper_final_two_models_freeze/all_sim_amp05_10_experiment/data/lowamp_cache.pkl'
+OUT = ''
 CFG.FLARE_AMP_MIN = 0.5
 CFG.FLARE_AMP_MAX = 1.0
 CFG.TDE_ALPHA_PRIOR = 'normal'
