@@ -291,7 +291,6 @@ def build_dataset(cfg=CFG, force=False):
         Xtr = np.concatenate([Xtr, _sh['X'].astype(np.float32)], axis=0)
         ytr_c = np.concatenate([ytr_c, _sh['yc'].astype(np.int64)])
         ytr_p = np.concatenate([ytr_p, _sh['yp'].astype(np.float32)])
-        print(f"[data] ★附加新形态数据 {_n} 条（类别 {np.bincount(_sh['yc']).tolist()}）→ 训练集 {len(Xtr)} 条", flush=True)
     d = dict(Xtr=Xtr, ytr_c=ytr_c, ytr_p=ytr_p, Xva=Xva, yva_c=yva_c, yva_p=yva_p, Xte=Xte, yte_c=yte_c, yte_p=yte_p, seq_len=cfg.seq_len(), btr=btr, bva=bva, bte=bte)
     with open(cfg.DATA_CACHE, 'wb') as f:
         pickle.dump(d, f)
