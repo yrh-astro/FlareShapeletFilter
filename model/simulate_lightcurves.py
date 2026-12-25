@@ -2,12 +2,11 @@ import os
 import pickle
 from pathlib import Path
 import numpy as np
-from scipy.signal import lfilter
 
 from config import CFG
 from trend_pipeline import pipeline_raw_to_input
 
-ZP = 22.5
+ZP = 2.5 * np.log10(3631.0)
 EMPIRICAL_DISTRIBUTIONS = Path(CFG.SAMPLING_NPZ)
 
 
@@ -17,6 +16,18 @@ def mag_to_flux(mag):
 
 def flux_to_mag(flux):
     return ZP - 2.5 * np.log10(np.maximum(np.asarray(flux, dtype=float), 1e-12))
+
+
+def simulate_drw(t, tau, sf, rng):
+
+    dt = t[1] - t[0]
+    N = len(t)
+    x = np.zeros(N)
+    a = np.exp(-dt / tau)
+    q = sf * np.sqrt(0.5 * (1 - a * a))
+    for k in range(1, N):
+        x[k] = a * x[k - 1] + rng.normal(0, q)
+    return x
 
 
 
@@ -29,13 +40,9 @@ class LightCurveSimulator:
         self.cfg = cfg
         self.t_grid = np.arange(0, cfg.T_TOTAL + cfg.CADENCE, cfg.CADENCE).astype(float)
         self.L = len(self.t_grid)
-        self.fine_step = float(getattr(cfg, "DRW_FINE_STEP", 1.0))
-        self.t_fine = np.arange(0.0, cfg.T_TOTAL + self.fine_step, self.fine_step)
-        self.grid_idx = np.arange(0, self.t_fine.size, int(round(cfg.CADENCE / self.fine_step)))
 
         self._load_real_stats()
         self._load_empirical_distributions()
-        self.last_raw = None
 
 
     def _load_real_stats(self):
@@ -140,10 +147,6 @@ class LightCurveSimulator:
             A = rng.uniform(c.FLARE_AMP_MIN, c.FLARE_AMP_MAX)
             t_peak = self._sample_peak_time(rng)
             fwhm = rng.uniform(c.FLARE_FWHM_MIN, c.FLARE_FWHM_MAX)
-            bg = np.percentile(x, c.BG_PCTL_HI) - np.percentile(x, c.BG_PCTL_LO)
-            R = A / max(bg, 1e-6)
-            if R < c.CONTRAST_R_MIN:
-                return None
             if cls_id == 1:
                 flare_flux_ratio = gaussian_flare(t, A, t_peak, fwhm)
             else:
@@ -295,8 +298,6 @@ class LightCurveSimulator:
         else:
             mag_obs = mag_true_obs.copy()
 
-        self.last_raw = {"t_obs": t_obs.copy(), "mag_obs": mag_obs.copy(),
-                         "err_obs": err_obs.copy(), "base_mag": float(base_mag)}
 
                                                                      
                                                    
@@ -395,45 +396,7 @@ class LightCurveSimulator:
         pars = sum([list(r[4]) for r in results], [])
         return X, yc, yp, bm, pars
 
-
-def _generate_worker(args):
-
-    n, s = args
-    return _GLOBAL_SIM.generate(n, seed=s)
-
-
-def _GLOBAL_SIM_holder():
-    return _GLOBAL_SIM
-
-
-
-def simulate_drw(t, tau, sf, rng):
-
-    dt = t[1] - t[0]
-    N = len(t)
-    x = np.zeros(N)
-    a = np.exp(-dt / tau)
-    q = sf * np.sqrt(0.5 * (1 - a * a))
-    for k in range(1, N):
-        x[k] = a * x[k - 1] + rng.normal(0, q)
-    return x
-
-
-def simulate_drw_fine(t_fine, tau, sf, rng):
-
-
-
-
-
-
-    dt = float(t_fine[1] - t_fine[0])
-    a = float(np.exp(-dt / tau))
-    q = float(sf * np.sqrt(0.5 * (1.0 - a * a)))
-    eps = rng.normal(0.0, q, t_fine.size)
-    eps[0] = 0.0
-    return lfilter([1.0], [1.0, -a], eps)
-
-
+    
 def gaussian_flare(t, A, t_peak, fwhm):
 
     sigma = fwhm / 2.3548
@@ -465,8 +428,17 @@ def tde_flare(t, A, t_peak, fwhm, alpha):
         (t[dec] - t_peak + sigma_t) / sigma_t
     ) ** alpha
     return out
+    
 
 
+def _generate_worker(args):
+
+    n, s = args
+    return _GLOBAL_SIM.generate(n, seed=s)
+
+
+def _GLOBAL_SIM_holder():
+    return _GLOBAL_SIM
 
 
 def _validate_cache(d, cfg):
@@ -521,7 +493,6 @@ def build_dataset(cfg=CFG, force=False):
         Xtr = np.concatenate([Xtr, _sh["X"].astype(np.float32)], axis=0)
         ytr_c = np.concatenate([ytr_c, _sh["yc"].astype(np.int64)])
         ytr_p = np.concatenate([ytr_p, _sh["yp"].astype(np.float32)])
-        print(f"[data] ★附加新形态数据 {_n} 条（类别 "
               f"{np.bincount(_sh['yc']).tolist()}）→ 训练集 {len(Xtr)} 条", flush=True)
     d = dict(Xtr=Xtr, ytr_c=ytr_c, ytr_p=ytr_p,
              Xva=Xva, yva_c=yva_c, yva_p=yva_p,
