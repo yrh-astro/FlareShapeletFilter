@@ -493,7 +493,7 @@ def build_dataset(cfg=CFG, force=False):
         Xtr = np.concatenate([Xtr, _sh["X"].astype(np.float32)], axis=0)
         ytr_c = np.concatenate([ytr_c, _sh["yc"].astype(np.int64)])
         ytr_p = np.concatenate([ytr_p, _sh["yp"].astype(np.float32)])
-              f"{np.bincount(_sh['yc']).tolist()}）→ 训练集 {len(Xtr)} 条", flush=True)
+        print(f"[data] shapes cache: {np.bincount(_sh['yc']).tolist()} -> training set {len(Xtr)}", flush=True)
     d = dict(Xtr=Xtr, ytr_c=ytr_c, ytr_p=ytr_p,
              Xva=Xva, yva_c=yva_c, yva_p=yva_p,
              Xte=Xte, yte_c=yte_c, yte_p=yte_p,
