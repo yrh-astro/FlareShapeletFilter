@@ -31,7 +31,7 @@ by the simulation and preprocessing procedures.
 
 Pre-generated dataset
 ---------------------
-The Zenodo record also provides data.pkl as a separate file. Download data.pkl
+The Github record also provides data.pkl. Download data.pkl
 and place it in the project directory, or provide its location through the 
 --data argument of model/train_model.py.
 
